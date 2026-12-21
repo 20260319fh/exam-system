@@ -1,0 +1,83 @@
+{% extends "admin_layout.html" %}
+{% block title %}账号管理 · 管理平台{% endblock %}
+
+{% block admin_content %}
+<div class="page-bar">
+  <form class="search-bar" method="get" action="{{ url_for('upload.accounts_page') }}">
+    <input class="input" type="text" name="keyword" value="{{ keyword }}" placeholder="输入账号名称搜索">
+    <button class="btn btn-primary" type="submit">搜索</button>
+    {% if keyword %}
+    <a class="btn btn-ghost" href="{{ url_for('upload.accounts_page') }}">重置</a>
+    {% endif %}
+    <span class="search-hint">共 {{ rows|length }} 个账号</span>
+  </form>
+  <a class="btn btn-primary" href="{{ url_for('upload.account_new_page') }}">＋ 新增账号</a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>管理员账号</h2>
+    <span class="panel-sub">点「编辑」可修改档案、重置密码与调整权限</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table account-table">
+      <thead>
+        <tr>
+          <th>账号</th>
+          <th>姓名</th>
+          <th>身份证号</th>
+          <th class="col-gender">性别</th>
+          <th>权限</th>
+          <th class="col-time">创建时间</th>
+          <th class="col-actions">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>
+            <span class="cell-name">{{ row['username'] }}
+              {% if row['is_self'] %}<span class="chip">当前登录</span>{% endif %}
+            </span>
+          </td>
+          <td>{{ row['full_name'] or '—' }}</td>
+          <td class="mono">{{ row['id_card'] or '—' }}</td>
+          <td>{{ row['gender'] or '—' }}</td>
+          <td>
+            {% if row['all'] %}
+            <span class="chip chip-soft">全部权限</span>
+            {% else %}
+            <div class="perm-tags">
+              {% for label in row['perm_labels'] %}
+              <span class="chip chip-soft">{{ label }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+          <td class="mono">{{ row['created_at'] }}</td>
+          <td class="col-actions">
+            {% if row['locked'] %}
+            <span class="panel-sub">仅 admin 可改</span>
+            {% else %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('upload.account_edit_page', admin_id=row['id']) }}">编辑</a>
+            {% if not row['is_self'] %}
+            <form class="inline-form" method="post" action="{{ url_for('upload.delete_account', admin_id=row['id']) }}"
+                  onsubmit="return confirm('确定删除账号「{{ row['username'] }}」？删除后该账号无法再登录管理端。')">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-danger btn-sm" type="submit">删除</button>
+            </form>
+            {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="table-empty">没有匹配的账号</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

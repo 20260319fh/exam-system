@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · 在线考试系统{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card error-card">
+    <div class="error-code">{{ code }}</div>
+    <h1>{{ message }}</h1>
+    <p class="auth-tip">请返回上一页重试，或重新登录。</p>
+    <a class="btn btn-primary btn-block" href="{{ url_for('auth.index') }}">返回首页</a>
+  </div>
+</div>
+{% endblock %}

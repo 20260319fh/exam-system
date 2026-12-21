@@ -1,0 +1,96 @@
+{% extends "admin_layout.html" %}
+{% block title %}{{ candidate['name'] }} · 考生详情{% endblock %}
+
+{% block admin_content %}
+{% if batch %}
+<a class="crumb" href="{{ url_for('upload.batch_detail', batch_id=batch['id']) }}">← 返回「{{ batch['name'] }}」</a>
+{% else %}
+<a class="crumb" href="{{ url_for('upload.upload_page') }}">← 返回批次列表</a>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>考生信息</h2>
+    <div class="panel-head-actions">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('upload.candidate_records', candidate_id=candidate['id']) }}">答题卡记录</a>
+      {% if candidate['submitted_at'] or answered %}
+      <form method="post" action="{{ url_for('upload.reset_candidate', candidate_id=candidate['id']) }}"
+            onsubmit="return confirm('将 {{ candidate['name'] }} 恢复为未考试？作答记录会被清空，可重新考试。')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">重置为未考试</button>
+      </form>
+      {% endif %}
+      <span class="panel-sub">身份证号即登录账号</span>
+      <form method="post" action="{{ url_for('upload.delete_candidate', candidate_id=candidate['id']) }}"
+            onsubmit="return confirm('确定删除考生 {{ candidate['name'] }}？其答题记录会一并删除。')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger btn-sm" type="submit">删除考生</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="detail-profile">
+    <form class="avatar-form" method="post" id="avatarForm"
+          action="{{ url_for('upload.update_candidate_avatar', candidate_id=candidate['id']) }}"
+          enctype="multipart/form-data">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label class="candidate-avatar large is-clickable" title="点击更换头像">
+        {% if candidate['avatar'] %}
+        <img src="{{ url_for('static', filename=candidate['avatar']) }}" alt="{{ candidate['name'] }}">
+        {% else %}
+        {{ candidate['name'][0] }}
+        {% endif %}
+        <input class="avatar-input" type="file" name="avatar" accept="image/*"
+               onchange="document.getElementById('avatarForm').submit()">
+      </label>
+    </form>
+    <div class="detail-profile-main">
+      <h3>{{ candidate['name'] }}</h3>
+      <p class="detail-note">{{ candidate['age'] }} 岁 · 建档于 {{ candidate['created_at'] }}</p>
+      <p class="detail-note">点击左侧头像可更换照片</p>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">身份证号</span>
+      <span class="detail-value mono">{{ candidate['id_card'] }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">准考证号</span>
+      <span class="detail-value mono">{{ candidate['ticket_no'] }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">所属批次</span>
+      <span class="detail-value">{{ batch['name'] if batch else '未归属批次' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">成绩</span>
+      <span class="detail-value">
+        {% if answered %}
+        <span class="score-badge">{{ objective_score }} / {{ objective_total }} 分</span>
+        <span class="detail-note">选择、判断题自动判分</span>
+        {% else %}
+        <span class="score-badge is-none">未考试</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">已答题数</span>
+      <span class="detail-value">{{ answered }} / {{ total }} 题</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">最近作答</span>
+      <span class="detail-value mono">{{ last_answer or '暂无作答' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">试卷</span>
+      <span class="detail-value">{{ paper['name'] if paper else '未关联试卷（全部题目）' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">交卷时间</span>
+      <span class="detail-value mono">{{ candidate['submitted_at'] or '未交卷' }}</span>
+    </div>
+  </div>
+</section>
+{% endblock %}

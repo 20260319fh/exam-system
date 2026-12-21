@@ -1,0 +1,226 @@
+{% extends "admin_layout.html" %}
+{% block title %}{{ paper['name'] }} · 试卷详情{% endblock %}
+
+{% block admin_content %}
+<a class="crumb" href="{{ url_for('upload.paper_page') }}">← 返回试卷列表</a>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>试卷信息</h2>
+    <div class="panel-head-actions">
+      <span class="panel-sub">共 {{ paper_total }} 道试题</span>
+      <form method="post" action="{{ url_for('upload.delete_paper', paper_id=paper['id']) }}"
+            onsubmit="return confirm('确定删除试卷「{{ paper['name'] }}」及其全部试题？')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger btn-sm" type="submit">删除试卷</button>
+      </form>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('upload.save_paper', paper_id=paper['id']) }}" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">试卷名称</span>
+        <input class="input" type="text" name="name" value="{{ paper['name'] }}" placeholder="例如 计算机基础与网络">
+      </label>
+      <label class="field">
+        <span class="field-label">科目</span>
+        <input class="input" type="text" name="subject" value="{{ paper['subject'] }}" placeholder="例如 计算机">
+      </label>
+      <label class="field narrow">
+        <span class="field-label">时长（分钟）</span>
+        <input class="input" type="number" name="duration" value="{{ paper['duration'] }}" min="10" max="480">
+      </label>
+    </div>
+
+    <label class="field">
+      <span class="field-label">试卷说明</span>
+      <textarea class="input" name="description" rows="2" placeholder="考试须知、答题要求等">{{ paper['description'] }}</textarea>
+    </label>
+
+    <button class="btn btn-primary" type="submit">保存试卷信息</button>
+  </form>
+</section>
+
+<form class="search-bar" method="get" action="{{ url_for('upload.paper_detail', paper_id=paper['id']) }}">
+  <input class="input" type="text" name="keyword" value="{{ keyword }}" placeholder="输入试题关键字搜索题目">
+  <select class="input select-narrow" name="category">
+    <option value="">全部类别</option>
+    {% for value, label in categories.items() %}
+    <option value="{{ value }}" {{ 'selected' if category == value }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-primary" type="submit">搜索</button>
+  {% if keyword or category %}
+  <a class="btn btn-ghost" href="{{ url_for('upload.paper_detail', paper_id=paper['id']) }}">重置</a>
+  {% endif %}
+  <span class="search-hint">匹配 {{ questions|length }} 道 / 共 {{ paper_total }} 道</span>
+</form>
+
+<form method="post" action="{{ url_for('upload.delete_questions', paper_id=paper['id']) }}"
+      onsubmit="return confirm('确定删除选中的试题？')">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>试题列表</h2>
+      <div class="panel-head-actions">
+        <span class="panel-sub">点击题干查看试题详情</span>
+        <button class="btn btn-danger btn-sm" type="submit">批量删除</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" data-check-all></th>
+            <th class="col-index">#</th>
+            <th>题干</th>
+            <th>类别</th>
+            <th>题型</th>
+            <th class="col-score">分值</th>
+            <th class="col-actions">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for q in questions %}
+          <tr>
+            <td class="col-check"><input type="checkbox" name="ids" value="{{ q['id'] }}"></td>
+            <td class="mono">{{ loop.index }}</td>
+            <td class="cell-question">
+              <a class="name-link" href="{{ url_for('upload.question_detail', question_id=q['id']) }}">{{ q['title'] }}</a>
+            </td>
+            <td><span class="mini-tag">{{ categories.get(q['category'], q['category']) }}</span></td>
+            <td>{{ qtypes.get(q['qtype'], q['qtype']) }}</td>
+            <td class="mono">{{ q['score'] }}</td>
+            <td class="col-actions">
+              <button class="btn btn-ghost btn-sm" type="submit"
+                      formaction="{{ url_for('upload.delete_question', question_id=q['id']) }}"
+                      onclick="return confirm('确定删除这道试题？')">删除</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="table-empty">这份试卷还没有试题，可在下方单题录入或批量导入</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</form>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>新增试题</h2>
+    <span class="panel-sub">单题录入到「{{ paper['name'] }}」</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.upload_question', paper_id=paper['id']) }}" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">题目类别</span>
+        <select class="input" name="category">
+          {% for value, label in categories.items() %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">题型</span>
+        <select class="input" name="qtype" id="qtypeSelect">
+          {% for value, label in qtypes.items() %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field narrow">
+        <span class="field-label">分值</span>
+        <input class="input" type="number" name="score" value="5" min="1" max="100">
+      </label>
+    </div>
+
+    <label class="field">
+      <span class="field-label">题干</span>
+      <textarea class="input" name="title" rows="3" placeholder="请输入题目内容"></textarea>
+    </label>
+
+    <div class="field option-block" id="optionBlock">
+      <span class="field-label">选项（选择题填写，至少两项）</span>
+      <div class="option-inputs">
+        <input class="input" type="text" name="option_a" placeholder="A. 选项内容">
+        <input class="input" type="text" name="option_b" placeholder="B. 选项内容">
+        <input class="input" type="text" name="option_c" placeholder="C. 选项内容">
+        <input class="input" type="text" name="option_d" placeholder="D. 选项内容">
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="field-label">参考答案</span>
+      <textarea class="input" name="answer" rows="2" placeholder="选择题填选项字母，其他题填参考答案"></textarea>
+    </label>
+
+    <button class="btn btn-primary" type="submit">添加到本试卷</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>批量导入试题</h2>
+    <span class="panel-sub">支持 Word 试卷、JSON、CSV</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.import_questions', paper_id=paper['id']) }}"
+        enctype="multipart/form-data" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">试题文件（Word / JSON / CSV）</span>
+        <input class="input file-input" type="file" name="question_file" accept=".docx,.json,.csv">
+      </label>
+      <label class="field">
+        <span class="field-label">导入到类别</span>
+        <select class="input" name="import_category">
+          {% for value, label in categories.items() %}
+          <option value="{{ value }}" {{ 'selected' if value == 'pending' }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <p>Word 试卷格式：<code>一、单项选择题（共40题，每题1分）</code> + 每题「1．题干（　　）」及「A．选项　　B．选项」，文末「参考答案」按 <code>1～10：A　C　B…</code> 给出答案。</p>
+      <p>JSON / CSV 表头：<code>category,qtype,title,option_a,option_b,option_c,option_d,answer,score</code></p>
+      <p>题干重复的试题会自动跳过，判断题会转成「正确 / 错误」两个选项。</p>
+    </div>
+
+    <button class="btn btn-primary" type="submit">导入试题</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var master = document.querySelector('[data-check-all]');
+    var items = document.querySelectorAll('input[name="ids"]');
+    if (master) {
+      master.addEventListener('change', function () {
+        items.forEach(function (item) { item.checked = master.checked; });
+      });
+    }
+
+    var select = document.getElementById('qtypeSelect');
+    var block = document.getElementById('optionBlock');
+    if (select && block) {
+      var sync = function () {
+        block.style.display = select.value === 'choice' ? '' : 'none';
+      };
+      select.addEventListener('change', sync);
+      sync();
+    }
+  })();
+</script>
+{% endblock %}

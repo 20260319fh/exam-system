@@ -1,0 +1,148 @@
+{% extends "admin_layout.html" %}
+{% block title %}试卷信息 · 管理平台{% endblock %}
+
+{% block admin_content %}
+<form class="search-bar" method="get" action="{{ url_for('upload.paper_page') }}">
+  <input class="input" type="text" name="keyword" value="{{ keyword }}" placeholder="输入试卷名称搜索">
+  <button class="btn btn-primary" type="submit">搜索</button>
+  {% if keyword %}
+  <a class="btn btn-ghost" href="{{ url_for('upload.paper_page') }}">重置</a>
+  {% endif %}
+  <span class="search-hint">匹配 {{ papers|length }} 张 / 共 {{ total }} 张</span>
+</form>
+
+<form method="post" action="{{ url_for('upload.delete_papers') }}" onsubmit="return confirm('确定删除选中的试卷？其下试题与答题记录会一并删除。')">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>试卷列表</h2>
+      <div class="panel-head-actions">
+        <span class="panel-sub">点击试卷名称查看详情与试题</span>
+        <button class="btn btn-danger btn-sm" type="submit">批量删除</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" data-check-all></th>
+            <th>试卷名称</th>
+            <th>科目</th>
+            <th class="col-score">时长</th>
+            <th class="col-score">题目数</th>
+            <th>更新时间</th>
+            <th class="col-actions">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in papers %}
+          <tr>
+            <td class="col-check"><input type="checkbox" name="ids" value="{{ item['id'] }}"></td>
+            <td>
+              <a class="cell-name name-link" href="{{ url_for('upload.paper_detail', paper_id=item['id']) }}">{{ item['name'] }}</a>
+            </td>
+            <td>{{ item['subject'] or '—' }}</td>
+            <td class="mono">{{ item['duration'] }} 分钟</td>
+            <td class="mono">{{ item['question_count'] }} 道</td>
+            <td class="mono">{{ item['updated_at'] }}</td>
+            <td class="col-actions">
+              <button class="btn btn-ghost btn-sm" type="submit"
+                      formaction="{{ url_for('upload.delete_paper', paper_id=item['id']) }}"
+                      onclick="return confirm('确定删除试卷「{{ item['name'] }}」？')">删除</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="table-empty">还没有试卷，先在下方新建一张</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</form>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>新建试卷</h2>
+    <span class="panel-sub">创建后可在试卷详情里导入试题</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.create_paper') }}" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">试卷名称</span>
+        <input class="input" type="text" name="name" placeholder="例如 养老护理员职业技能练习题">
+      </label>
+      <label class="field">
+        <span class="field-label">科目</span>
+        <input class="input" type="text" name="subject" placeholder="例如 养老护理">
+      </label>
+      <label class="field narrow">
+        <span class="field-label">时长（分钟）</span>
+        <input class="input" type="number" name="duration" value="90" min="10" max="480">
+      </label>
+    </div>
+    <label class="field">
+      <span class="field-label">试卷说明</span>
+      <textarea class="input" name="description" rows="2" placeholder="考试须知、答题要求等"></textarea>
+    </label>
+    <button class="btn btn-primary" type="submit">创建试卷</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>批量导入试题</h2>
+    <span class="panel-sub">支持 Word 试卷、JSON、CSV</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.import_questions_any') }}" enctype="multipart/form-data" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">导入到试卷</span>
+        <select class="input" name="paper_id">
+          {% for item in papers %}
+          <option value="{{ item['id'] }}">{{ item['name'] }}（{{ item['question_count'] }} 道）</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">题目类别</span>
+        <select class="input" name="import_category">
+          {% for value, label in categories.items() %}
+          <option value="{{ value }}" {{ 'selected' if value == 'pending' }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">试题文件（Word / JSON / CSV）</span>
+        <input class="input file-input" type="file" name="question_file" accept=".docx,.json,.csv">
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <p>Word 试卷格式：<code>一、单项选择题（共40题，每题1分）</code> + 每题「1．题干（　　）」及「A．选项　　B．选项」，文末「参考答案」按 <code>1～10：A　C　B…</code> 给出答案。</p>
+      <p>JSON / CSV 表头：<code>category,qtype,title,option_a,option_b,option_c,option_d,answer,score</code></p>
+      <p>题干重复的试题会自动跳过，判断题会转成「正确 / 错误」两个选项。</p>
+    </div>
+
+    <button class="btn btn-primary" type="submit">导入试题</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var master = document.querySelector('[data-check-all]');
+    var items = document.querySelectorAll('input[name="ids"]');
+    if (!master) return;
+    master.addEventListener('change', function () {
+      items.forEach(function (item) { item.checked = master.checked; });
+    });
+  })();
+</script>
+{% endblock %}

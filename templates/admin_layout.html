@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block body_class %}exam-body{% endblock %}
+
+{% block content %}
+<header class="exam-header compact">
+  <div class="identity">
+    <div class="avatar small admin">
+      <span>管</span>
+    </div>
+    <div class="identity-main">
+      <div class="identity-name">{{ admin['username'] }}<span class="chip">管理员</span></div>
+      <p class="identity-sub">考试管理平台 · 考生信息与试卷题库</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">考生入口</a>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost" type="submit">退出</button>
+    </form>
+  </div>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-list">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'error' if category == 'error' else 'success' }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main class="admin-layout">
+  <aside class="panel admin-nav">
+    {% if has_permission('candidates') %}
+    <a class="nav-item {{ 'is-active' if active == 'candidates' }}" href="{{ url_for('upload.upload_page') }}">
+      <span class="nav-title">考生信息</span>
+      <span class="nav-sub">批次、考生名单与成绩</span>
+    </a>
+    {% endif %}
+    {% if has_permission('papers') %}
+    <a class="nav-item {{ 'is-active' if active == 'paper' }}" href="{{ url_for('upload.paper_page') }}">
+      <span class="nav-title">试卷信息</span>
+      <span class="nav-sub">试卷设置、试题与导入</span>
+    </a>
+    {% endif %}
+    {% if has_permission('links') %}
+    <a class="nav-item {{ 'is-active' if active == 'links' }}" href="{{ url_for('upload.batch_links') }}">
+      <span class="nav-title">考生关联试卷</span>
+      <span class="nav-sub">批次绑定试卷与考试题目</span>
+    </a>
+    {% endif %}
+    {% if has_permission('accounts') %}
+    <a class="nav-item {{ 'is-active' if active == 'accounts' }}" href="{{ url_for('upload.accounts_page') }}">
+      <span class="nav-title">账号管理</span>
+      <span class="nav-sub">管理员账号与权限分配</span>
+    </a>
+    {% endif %}
+  </aside>
+
+  <section class="admin-main">
+    {% block admin_content %}{% endblock %}
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}管理员登录 · 在线考试系统{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-logo admin">管</div>
+      <h1>管理平台登录</h1>
+      <p>管理员使用账号密码登录，管理试题与考生</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" class="form" autocomplete="off">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+      <label class="field">
+        <span class="field-label">管理员账号</span>
+        <input class="input" type="text" name="username" value="{{ username }}" placeholder="请输入管理员账号">
+      </label>
+
+      <label class="field">
+        <span class="field-label">密码</span>
+        <input class="input" type="password" name="password" placeholder="请输入登录密码">
+      </label>
+
+      <button class="btn btn-primary btn-block" type="submit">登录管理平台</button>
+    </form>
+
+    <p class="auth-tip">管理员账号由部署者初始化，初始密码请通过环境变量 ADMIN_INIT_PASSWORD 设置</p>
+    <p class="auth-switch"><a href="{{ url_for('auth.login') }}">← 考生入口</a></p>
+  </div>
+</div>
+{% endblock %}

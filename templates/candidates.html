@@ -1,0 +1,126 @@
+{% extends "admin_layout.html" %}
+{% block title %}考生信息 · 管理平台{% endblock %}
+
+{% block admin_content %}
+<form class="search-bar" method="get" action="{{ url_for('upload.upload_page') }}">
+  <input class="input" type="text" name="keyword" value="{{ keyword }}" placeholder="输入批次名称搜索">
+  <button class="btn btn-primary" type="submit">搜索</button>
+  {% if keyword %}
+  <a class="btn btn-ghost" href="{{ url_for('upload.upload_page') }}">重置</a>
+  {% endif %}
+  <span class="search-hint">匹配 {{ batches|length }} 个 / 共 {{ total }} 个批次</span>
+</form>
+
+<form method="post" action="{{ url_for('upload.delete_batches') }}"
+      onsubmit="return confirm('确定删除选中的批次？批次内的考生与答题记录会一并删除。')">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>考生批次</h2>
+      <div class="panel-head-actions">
+        <span class="panel-sub">点击批次名称查看该批次的考生</span>
+        <button class="btn btn-danger btn-sm" type="submit">批量删除</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" data-check-all></th>
+            <th>批次名称</th>
+            <th class="col-score">考生人数</th>
+            <th>创建时间</th>
+            <th class="col-actions">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in batches %}
+          <tr>
+            <td class="col-check"><input type="checkbox" name="ids" value="{{ item['id'] }}"></td>
+            <td>
+              <a class="cell-name name-link" href="{{ url_for('upload.batch_detail', batch_id=item['id']) }}">{{ item['name'] }}</a>
+            </td>
+            <td class="mono">{{ item['candidate_count'] }} 人</td>
+            <td class="mono">{{ item['created_at'] }}</td>
+            <td class="col-actions">
+              <button class="btn btn-ghost btn-sm" type="submit"
+                      formaction="{{ url_for('upload.delete_batch', batch_id=item['id']) }}"
+                      onclick="return confirm('确定删除批次「{{ item['name'] }}」及其考生？')">删除</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="table-empty">还没有批次，先在下方新建一个</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</form>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>新建批次</h2>
+    <span class="panel-sub">留空则自动命名为「批次一、批次二…」</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.create_batch') }}" class="inline-import">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="inline-import-row">
+      <input class="input" type="text" name="name" placeholder="例如 批次一、2026 春季培训班">
+      <button class="btn btn-primary" type="submit">创建批次</button>
+    </div>
+    <p class="field-tip">试卷关联请到左侧「考生关联试卷」页面设置。</p>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Excel 批量导入考生</h2>
+    <span class="panel-sub">导入后自动归入所选批次</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.import_candidates_any') }}" enctype="multipart/form-data" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">导入到批次</span>
+        <select class="input" name="batch_id">
+          <option value="">新建批次（用右侧名称）</option>
+          {% for item in batches %}
+          <option value="{{ item['id'] }}">{{ item['name'] }}（{{ item['candidate_count'] }} 人）</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">新批次名称（可选）</span>
+        <input class="input" type="text" name="batch_name" placeholder="留空自动命名为 批次三">
+      </label>
+      <label class="field">
+        <span class="field-label">考生文件（Excel / CSV）</span>
+        <input class="input file-input" type="file" name="candidate_file" accept=".xlsx,.csv">
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <p>表头需包含「姓名」「身份证号」，可另含「年龄」「准考证号」；准考证号留空会自动生成。</p>
+    </div>
+
+    <button class="btn btn-primary" type="submit">导入考生</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var master = document.querySelector('[data-check-all]');
+    var items = document.querySelectorAll('input[name="ids"]');
+    if (!master) return;
+    master.addEventListener('change', function () {
+      items.forEach(function (item) { item.checked = master.checked; });
+    });
+  })();
+</script>
+{% endblock %}

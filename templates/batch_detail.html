@@ -1,0 +1,216 @@
+{% extends "admin_layout.html" %}
+{% block title %}{{ batch['name'] }} · 考生批次{% endblock %}
+
+{% block admin_content %}
+<a class="crumb" href="{{ url_for('upload.upload_page') }}">← 返回批次列表</a>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>批次信息</h2>
+    <div class="panel-head-actions">
+      <span class="panel-sub">共 {{ total }} 名考生</span>
+      <form method="post" action="{{ url_for('upload.delete_batch', batch_id=batch['id']) }}"
+            onsubmit="return confirm('确定删除批次「{{ batch['name'] }}」及其全部考生？')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger btn-sm" type="submit">删除批次</button>
+      </form>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('upload.save_batch', batch_id=batch['id']) }}" class="inline-import">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="inline-import-row">
+      <input class="input" type="text" name="name" value="{{ batch['name'] }}" placeholder="批次名称">
+      <button class="btn btn-ghost" type="submit">保存名称</button>
+    </div>
+    <p class="field-tip">
+      创建于 {{ batch['created_at'] }}。
+      当前关联试卷：{{ paper['name'] if paper else '未关联' }}，
+      可到左侧「考生关联试卷」页面修改。
+    </p>
+  </form>
+</section>
+
+<form class="search-bar" method="get" action="{{ url_for('upload.batch_detail', batch_id=batch['id']) }}">
+  <input class="input" type="text" name="keyword" value="{{ keyword }}" placeholder="输入姓名、身份证号或准考证号搜索本批次考生">
+  <button class="btn btn-primary" type="submit">搜索</button>
+  {% if keyword %}
+  <a class="btn btn-ghost" href="{{ url_for('upload.batch_detail', batch_id=batch['id']) }}">重置</a>
+  {% endif %}
+  <span class="search-hint">匹配 {{ candidates|length }} 人 / 共 {{ total }} 人</span>
+</form>
+
+<form method="post" action="{{ url_for('upload.delete_candidates', batch_id=batch['id']) }}">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>考生列表</h2>
+      <div class="panel-head-actions">
+        <span class="panel-sub">点击姓名查看考生详情</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-toggle="avatar-panel">批量上传头像</button>
+        <button class="btn btn-danger btn-sm" type="submit"
+                onclick="return confirm('确定删除选中的考生？其答题记录会一并删除。')">批量删除</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" data-check-all></th>
+            <th>姓名</th>
+            <th>年龄</th>
+            <th>身份证号</th>
+            <th>准考证号</th>
+            <th class="col-score">成绩</th>
+            <th class="col-actions">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in candidates %}
+          {% set result = results.get(item['id']) %}
+          <tr>
+            <td class="col-check"><input type="checkbox" name="ids" value="{{ item['id'] }}"></td>
+            <td>
+              <a class="cell-name name-link" href="{{ url_for('upload.candidate_detail', candidate_id=item['id']) }}">
+                <span class="candidate-avatar small">
+                  {% if item['avatar'] %}
+                  <img src="{{ url_for('static', filename=item['avatar']) }}" alt="{{ item['name'] }}">
+                  {% else %}
+                  {{ item['name'][0] }}
+                  {% endif %}
+                </span>
+                {{ item['name'] }}
+              </a>
+            </td>
+            <td>{{ item['age'] }}</td>
+            <td class="mono">{{ item['id_card'] }}</td>
+            <td class="mono">{{ item['ticket_no'] }}</td>
+            <td>
+              {% if result %}
+              <a class="score-badge" href="{{ url_for('upload.candidate_records', candidate_id=item['id']) }}"
+                 title="查看答题卡记录">{{ result['score'] }} 分</a>
+              {% else %}
+              <a class="score-badge is-none" href="{{ url_for('upload.candidate_records', candidate_id=item['id']) }}"
+                 title="查看答题卡记录">未考试</a>
+              {% endif %}
+            </td>
+            <td class="col-actions">
+              {% if item['submitted_at'] or result %}
+              <button class="btn btn-ghost btn-sm" type="submit"
+                      formaction="{{ url_for('upload.reset_candidate', candidate_id=item['id']) }}"
+                      onclick="return confirm('将 {{ item['name'] }} 恢复为未考试？作答记录会被清空。')">重置</button>
+              {% endif %}
+              <button class="btn btn-ghost btn-sm" type="submit"
+                      formaction="{{ url_for('upload.delete_candidate', candidate_id=item['id']) }}"
+                      onclick="return confirm('确定删除考生 {{ item['name'] }}？')">删除</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="table-empty">这个批次还没有考生，可在下方录入或导入 Excel</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</form>
+
+<section class="panel" id="avatar-panel" hidden>
+  <div class="panel-head">
+    <h2>批量上传头像</h2>
+    <span class="panel-sub">文件名需为「姓名-身份证号.jpg」，按身份证号匹配本批次考生</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.upload_batch_avatars', batch_id=batch['id']) }}"
+        enctype="multipart/form-data" class="inline-import">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="inline-import-row">
+      <input class="input file-input" type="file" name="avatar_files"
+             accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple>
+      <button class="btn btn-primary" type="submit">上传头像</button>
+    </div>
+    <p class="field-tip">
+      可一次选中文件夹里的多张头像，示例：张三-110101200403150010.jpg；匹配不到身份证的文件会单独提示，不影响其他考生。
+    </p>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>新增 / 更新考生</h2>
+    <span class="panel-sub">身份证号已存在时自动更新并归入本批次</span>
+  </div>
+  <form method="post" action="{{ url_for('upload.save_candidate') }}" enctype="multipart/form-data" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="batch_id" value="{{ batch['id'] }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">姓名</span>
+        <input class="input" type="text" name="name" placeholder="考生姓名">
+      </label>
+      <label class="field narrow">
+        <span class="field-label">年龄</span>
+        <input class="input" type="number" name="age" value="18" min="10" max="99">
+      </label>
+      <label class="field">
+        <span class="field-label">身份证号</span>
+        <input class="input" type="text" name="id_card" maxlength="18" placeholder="18 位身份证号">
+      </label>
+      <label class="field">
+        <span class="field-label">准考证号</span>
+        <input class="input" type="text" name="ticket_no" placeholder="例如 202612002">
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">考生头像（可选）</span>
+        <input class="input file-input" type="file" name="avatar" accept="image/*">
+      </label>
+    </div>
+
+    <button class="btn btn-primary" type="submit">保存到本批次</button>
+  </form>
+
+  <div class="divider"></div>
+
+  <form method="post" action="{{ url_for('upload.import_candidates', batch_id=batch['id']) }}"
+        enctype="multipart/form-data" class="inline-import">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="inline-import-head">
+      <span class="field-label">Excel 批量导入考生</span>
+      <span class="field-tip">表头需包含「姓名」「身份证号」，可另含「年龄」「准考证号」，导入后自动归入本批次</span>
+    </div>
+    <div class="inline-import-row">
+      <input class="input file-input" type="file" name="candidate_file" accept=".xlsx,.csv">
+      <button class="btn btn-ghost" type="submit">导入 Excel</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var master = document.querySelector('[data-check-all]');
+    var items = document.querySelectorAll('input[name="ids"]');
+    if (master) {
+      master.addEventListener('change', function () {
+        items.forEach(function (item) { item.checked = master.checked; });
+      });
+    }
+
+    var toggle = document.querySelector('[data-toggle="avatar-panel"]');
+    var panel = document.getElementById('avatar-panel');
+    if (toggle && panel) {
+      toggle.addEventListener('click', function () {
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

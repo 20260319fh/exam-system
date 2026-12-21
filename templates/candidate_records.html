@@ -1,0 +1,115 @@
+{% extends "admin_layout.html" %}
+{% block title %}{{ candidate['name'] }} · 答题记录{% endblock %}
+
+{% block admin_content %}
+{% if batch %}
+<a class="crumb" href="{{ url_for('upload.candidate_detail', candidate_id=candidate['id']) }}">← 返回「{{ candidate['name'] }}」的考生详情</a>
+{% else %}
+<a class="crumb" href="{{ url_for('upload.upload_page') }}">← 返回批次列表</a>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>答题卡记录</h2>
+    <div class="panel-head-actions">
+      <span class="panel-sub">{{ paper['name'] if paper else '未关联试卷（全部题目）' }}</span>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('upload.candidate_records', candidate_id=candidate['id']) }}">刷新记录</a>
+      {% if candidate['submitted_at'] or answered %}
+      <form method="post" action="{{ url_for('upload.reset_candidate', candidate_id=candidate['id']) }}"
+            onsubmit="return confirm('将 {{ candidate['name'] }} 恢复为未考试？作答记录会被清空，可重新考试。')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">重置为未考试</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="detail-profile">
+    <div class="candidate-avatar large">
+      {% if candidate['avatar'] %}
+      <img src="{{ url_for('static', filename=candidate['avatar']) }}" alt="{{ candidate['name'] }}">
+      {% else %}
+      {{ candidate['name'][0] }}
+      {% endif %}
+    </div>
+    <div class="detail-profile-main">
+      <h3>{{ candidate['name'] }}</h3>
+      <p class="detail-note">{{ candidate['id_card'] }} · 准考证 {{ candidate['ticket_no'] }}</p>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">所属批次</span>
+      <span class="detail-value">{{ batch['name'] if batch else '未归属批次' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">客观题成绩</span>
+      <span class="detail-value">
+        {% if answered %}
+        <span class="score-badge">{{ score }} / {{ total_score }} 分</span>
+        {% else %}
+        <span class="score-badge is-none">未考试</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">作答进度</span>
+      <span class="detail-value">{{ answered }} / {{ total }} 题</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">交卷时间</span>
+      <span class="detail-value mono">{{ candidate['submitted_at'] or '未交卷' }}</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>逐题作答明细</h2>
+    <span class="panel-sub">选择题、判断题自动判分，简答题与数学大题仅记录作答内容</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table record-table">
+      <thead>
+        <tr>
+          <th class="col-index">题号</th>
+          <th class="col-type">题型</th>
+          <th>题干</th>
+          <th class="col-answer">考生作答</th>
+          <th class="col-answer">参考答案</th>
+          <th class="col-time">作答时间</th>
+          <th class="col-result">结果</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="mono">{{ item['number'] }}</td>
+          <td>{{ item['type_label'] }}</td>
+          <td class="stem-cell">{{ item['title'] }}</td>
+          <td class="answer-cell {{ 'is-empty' if not item['answered'] }}">{{ item['response'] }}</td>
+          <td class="answer-cell">{{ item['answer'] }}</td>
+          <td class="mono col-time-cell">{{ item['updated_at'] or '—' }}</td>
+          <td>
+            {% if item['correct'] is none %}
+            <span class="score-badge is-none">待评分</span>
+            {% elif item['correct'] %}
+            <span class="score-badge">正确</span>
+            {% elif item['answered'] %}
+            <span class="score-badge is-wrong">错误</span>
+            {% else %}
+            <span class="score-badge is-none">未作答</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="table-empty">这份试卷还没有题目</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}答题 · 在线考试系统{% endblock %}
+{% block body_class %}exam-body {{ 'is-submitted' if submitted }}{% endblock %}
+
+{% block content %}
+<header class="exam-header">
+  <div class="identity">
+    <div class="avatar">
+      {% if candidate['avatar'] %}
+        <img src="{{ url_for('static', filename=candidate['avatar']) }}" alt="考生照片">
+      {% else %}
+        <span>{{ candidate['name'][0] }}</span>
+      {% endif %}
+    </div>
+    <div class="identity-main">
+      <div class="identity-name">
+        {{ candidate['name'] }}
+        <span class="chip">考生</span>
+      </div>
+      <dl class="identity-meta">
+        <div><dt>年龄</dt><dd>{{ candidate['age'] }} 岁</dd></div>
+        <div><dt>身份证号</dt><dd>{{ candidate['id_card'] }}</dd></div>
+        <div><dt>准考证号</dt><dd>{{ candidate['ticket_no'] }}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="header-actions">
+    {% if submitted %}
+    <span class="chip chip-submitted">已交卷</span>
+    {% else %}
+    <form method="post" action="{{ url_for('exam.submit_exam') }}" class="inline-form" id="submitForm">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-submit" type="submit" id="submitBtn">交卷</button>
+    </form>
+    {% endif %}
+    {% if paper %}
+    <span class="paper-pill" title="{{ paper['description'] }}">{{ paper['name'] }} · {{ paper['duration'] }} 分钟</span>
+    {% endif %}
+    <span class="progress-pill">已答 <b id="answeredCount">{{ answered_count }}</b> / {{ questions|length }}</span>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost" type="submit">退出</button>
+    </form>
+  </div>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-list">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'error' if category == 'error' else 'success' }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main class="exam-layout">
+  <div class="side-column left">
+    <aside class="panel question-bank">
+      <div class="panel-head">
+        <h2>题目列表</h2>
+        <span class="panel-sub">{{ '已交卷' if submitted else '共 ' ~ questions|length ~ ' 题' }}</span>
+      </div>
+      <div class="bank-scroll">
+        {% if submitted %}
+        <p class="bank-empty">已交卷，题目列表已清空</p>
+        {% else %}
+        {% for value, label in [('computer', '计算机'), ('pending', '待定题目')] %}
+        <div class="bank-group">
+          <div class="bank-group-head">
+            <span>{{ label }}</span>
+            <span class="bank-count">{{ questions|selectattr('category', 'equalto', value)|list|length }} 题</span>
+          </div>
+          <ul class="q-list">
+            {% for q in questions if q.category == value %}
+            <li>
+              <button class="q-item" type="button" data-id="{{ q.id }}">
+                <span class="q-no">{{ q.number }}</span>
+                <span class="q-main">
+                  <span class="q-text">{{ q.title }}</span>
+                  <span class="q-type q-type-{{ q.qtype }}">{{ q.typeLabel }}</span>
+                </span>
+                <span class="q-dot" aria-hidden="true"></span>
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+        {% endif %}
+      </div>
+    </aside>
+
+    <section class="panel scratch-panel collapsed" id="scratchPanel">
+      <div class="panel-head">
+        <h2>草稿纸</h2>
+        <div class="panel-tools">
+          <button class="mini-btn" type="button" id="clearScratch">清空</button>
+          <button class="mini-btn" type="button" id="toggleScratch">展开</button>
+        </div>
+      </div>
+      <div class="scratch-body" id="scratchBody">
+        <canvas id="scratch" class="scratch-canvas"></canvas>
+        <div class="scratch-resize" id="scratchResize" title="上下拖动调整草稿纸高度"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel question-stage">
+    <div class="stage-head">
+      <span class="stage-index" id="stageIndex">{{ '已交卷' if submitted else '第 1 题' }}</span>
+      <span class="stage-type" id="stageType">{% if not submitted %}选择题{% endif %}</span>
+      <span class="stage-score" id="stageScore">{% if not submitted %}5 分{% endif %}</span>
+    </div>
+    <h2 class="stage-title" id="stageTitle">{% if submitted %}本场考试已结束{% else %}正在加载题目…{% endif %}</h2>
+    <div class="stage-body" id="stageBody">
+      {% if submitted %}<p class="stage-hint">答案已提交，题目列表已清空，成绩以管理员公布为准。</p>{% endif %}
+    </div>
+    <div class="stage-foot">
+      <button class="btn btn-ghost" type="button" id="prevBtn">上一题</button>
+      <span class="save-state" id="saveState">答案自动保存</span>
+      <button class="btn btn-ghost" type="button" id="nextBtn">下一题</button>
+    </div>
+  </section>
+
+  <div class="side-column right">
+    <aside class="panel answer-sheet">
+      <div class="panel-head">
+        <h2>答题卡</h2>
+        <span class="panel-sub" id="sheetProgress">{{ answered_count }} / {{ questions|length }}</span>
+      </div>
+      <div class="sheet-grid" id="sheetGrid">
+        {% for q in questions %}
+        <button class="sheet-btn" type="button" data-id="{{ q.id }}">{{ q.number }}</button>
+        {% endfor %}
+      </div>
+      <div class="sheet-legend">
+        <span><i class="dot dot-done"></i>已作答</span>
+        <span><i class="dot dot-current"></i>当前题</span>
+        <span><i class="dot dot-todo"></i>未作答</span>
+      </div>
+    </aside>
+
+    <section class="panel calculator">
+      <div class="panel-head">
+        <h2>计算器</h2>
+        <span class="panel-sub">标准</span>
+      </div>
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-keys" id="calcKeys">
+        <button class="calc-key clear" type="button" data-key="clear">C</button>
+        <button class="calc-key" type="button" data-key="(">(</button>
+        <button class="calc-key" type="button" data-key=")">)</button>
+        <button class="calc-key" type="button" data-key="back">⌫</button>
+
+        <button class="calc-key" type="button" data-key="7">7</button>
+        <button class="calc-key" type="button" data-key="8">8</button>
+        <button class="calc-key" type="button" data-key="9">9</button>
+        <button class="calc-key op" type="button" data-key="/">÷</button>
+
+        <button class="calc-key" type="button" data-key="4">4</button>
+        <button class="calc-key" type="button" data-key="5">5</button>
+        <button class="calc-key" type="button" data-key="6">6</button>
+        <button class="calc-key op" type="button" data-key="*">×</button>
+
+        <button class="calc-key" type="button" data-key="1">1</button>
+        <button class="calc-key" type="button" data-key="2">2</button>
+        <button class="calc-key" type="button" data-key="3">3</button>
+        <button class="calc-key op" type="button" data-key="-">−</button>
+
+        <button class="calc-key" type="button" data-key="0">0</button>
+        <button class="calc-key" type="button" data-key=".">.</button>
+        <button class="calc-key op" type="button" data-key="+">+</button>
+        <button class="calc-key equal" type="button" data-key="=">=</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="application/json" id="question-data">{{ questions|tojson }}</script>
+<script type="application/json" id="answer-data">{{ answers|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/exam.js') }}"></script>
+{% endblock %}

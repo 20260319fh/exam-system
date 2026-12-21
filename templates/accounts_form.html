@@ -1,0 +1,73 @@
+{% extends "admin_layout.html" %}
+{% block title %}{{ '新增账号' if mode == 'create' else '编辑账号' }} · 管理平台{% endblock %}
+
+{% block admin_content %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ '新增管理员账号' if mode == 'create' else '编辑账号：' ~ account['username'] }}</h2>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('upload.accounts_page') }}">← 返回账号列表</a>
+  </div>
+
+  {% if error %}
+  <div class="alert alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form class="account-form" method="post"
+        action="{{ url_for('upload.create_account') if mode == 'create' else url_for('upload.update_account', admin_id=account['id']) }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">账号<em class="req">*</em></span>
+        <input class="input" type="text" name="username" value="{{ account['username'] or '' }}"
+               placeholder="3-20 位字母、数字或下划线" maxlength="20" required>
+      </label>
+      <label class="field">
+        <span class="field-label">{{ '初始密码' if mode == 'create' else '新密码' }}{% if mode == 'create' %}<em class="req">*</em>{% endif %}</span>
+        <input class="input" type="password" name="password"
+               placeholder="{{ '至少 6 位' if mode == 'create' else '留空则不修改' }}"
+               {{ 'required' if mode == 'create' }}>
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label class="field">
+        <span class="field-label">姓名<em class="req">*</em></span>
+        <input class="input" type="text" name="full_name" value="{{ account['full_name'] or '' }}"
+               placeholder="请输入真实姓名" maxlength="20" {{ 'required' if mode == 'create' }}>
+      </label>
+      <label class="field">
+        <span class="field-label">身份证号<em class="req">*</em></span>
+        <input class="input" type="text" name="id_card" value="{{ account['id_card'] or '' }}"
+               placeholder="18 位身份证号" maxlength="18" {{ 'required' if mode == 'create' }}>
+      </label>
+      <label class="field field-gender">
+        <span class="field-label">性别<em class="req">*</em></span>
+        <select class="input" name="gender" {{ 'required' if mode == 'create' }}>
+          <option value="">请选择</option>
+          <option value="男" {{ 'selected' if account['gender'] == '男' }}>男</option>
+          <option value="女" {{ 'selected' if account['gender'] == '女' }}>女</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="field">
+      <span class="field-label">功能权限<em class="req">*</em></span>
+      <div class="perm-grid">
+        {% for key, option in permission_options.items() %}
+        <label class="perm-item">
+          <input type="checkbox" name="perm_{{ key }}" value="1" {{ 'checked' if key in granted }}>
+          <span class="perm-name">{{ option[0] }}</span>
+          <span class="perm-desc">{{ option[1] }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{ '创建账号' if mode == 'create' else '保存修改' }}</button>
+      <span class="field-tip">带 * 的为必填项，至少勾选一项权限</span>
+    </div>
+  </form>
+</section>
+{% endblock %}

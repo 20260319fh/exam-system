@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}等待开考 · 在线考试系统{% endblock %}
+{% block body_class %}wait-body{% endblock %}
+
+{% block content %}
+<section class="wait-card">
+  <span class="chip">考生 {{ candidate['name'] }}</span>
+  <h1 class="wait-title">{{ paper['name'] if paper else '在线考试' }}</h1>
+  <p class="wait-sub">考试将于 <b>{{ start_at }}</b>（北京时间）开始，请留在本页面等待</p>
+
+  <div class="wait-clock" id="clock">--:--:--</div>
+
+  <div class="wait-meta">
+    <span>准考证号 <b>{{ candidate['ticket_no'] }}</b></span>
+    <span>身份证号 <b>{{ candidate['id_card'] }}</b></span>
+    {% if paper %}<span>考试时长 <b>{{ paper['duration'] }} 分钟</b></span>{% endif %}
+  </div>
+
+  <a class="btn btn-primary btn-block is-disabled" id="enterBtn"
+     href="{{ url_for('exam.exam') }}" aria-disabled="true">进入考试</a>
+  <p class="wait-tip" id="tip">距离开始还有 <b id="tipTime">--</b>，到点后按钮自动变亮</p>
+
+  <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-sm" type="submit">退出登录</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var deadline = Date.now() + {{ remaining }} * 1000;
+  var btn = document.getElementById('enterBtn');
+  var clock = document.getElementById('clock');
+  var tip = document.getElementById('tip');
+  var tipTime = document.getElementById('tipTime');
+  var timer = null;
+
+  function pad(value) {
+    return value < 10 ? '0' + value : '' + value;
+  }
+
+  function tick() {
+    var remaining = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    var hours = Math.floor(remaining / 3600);
+    var minutes = Math.floor((remaining % 3600) / 60);
+    var seconds = remaining % 60;
+
+    clock.textContent = pad(hours) + ':' + pad(minutes) + ':' + pad(seconds);
+    tipTime.textContent = hours + ' 小时 ' + minutes + ' 分 ' + seconds + ' 秒';
+
+    if (remaining <= 0) {
+      btn.classList.remove('is-disabled');
+      btn.removeAttribute('aria-disabled');
+      tip.textContent = '考试已开始，点击「进入考试」开始答题';
+      clearInterval(timer);
+    }
+  }
+
+  tick();
+  timer = setInterval(tick, 1000);
+})();
+</script>
+{% endblock %}

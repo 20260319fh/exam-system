@@ -1,0 +1,49 @@
+{% extends "admin_layout.html" %}
+{% block title %}试题详情 · 管理平台{% endblock %}
+
+{% block admin_content %}
+{% if paper %}
+<a class="crumb" href="{{ url_for('upload.paper_detail', paper_id=paper['id']) }}">← 返回「{{ paper['name'] }}」</a>
+{% else %}
+<a class="crumb" href="{{ url_for('upload.paper_page') }}">← 返回试卷列表</a>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>试题详情</h2>
+    <div class="panel-head-actions">
+      <span class="panel-sub">{{ categories.get(question['category'], question['category']) }} · {{ qtypes.get(question['qtype'], question['qtype']) }} · {{ question['score'] }} 分</span>
+      <form method="post" action="{{ url_for('upload.delete_question', question_id=question['id']) }}"
+            onsubmit="return confirm('确定删除这道试题？')">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger btn-sm" type="submit">删除本题</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="question-title">{{ question['title'] }}</div>
+
+  {% if options %}
+  <ul class="question-options">
+    {% for option in options %}
+    <li>{{ option }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">参考答案</span>
+      <span class="detail-value">{{ question['answer'] or '暂无答案' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">所属试卷</span>
+      <span class="detail-value">{{ paper['name'] if paper else '未关联试卷' }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">创建时间</span>
+      <span class="detail-value mono">{{ question['created_at'] }}</span>
+    </div>
+  </div>
+</section>
+{% endblock %}
